@@ -678,6 +678,9 @@ function obj:getDirectionVectorXYZ() return -math.sin(heading), math.cos(heading
 function obj:getDirectionVectorUpXYZ() return 0, 0, 1 end
 function obj:getFrontPosition() return pos + self:getDirectionVector() * 2.4 end
 function obj:getObjectCenterPosition() return nil end
+function obj:getRollPitchYaw() return 0, 0, heading end
+obj.getRollPitchYawRad = obj.getRollPitchYaw
+function obj:getRollPitchYawAngularVelocity() return 0, 0, 0 end
 function obj:getVelocity() return self:getDirectionVector() * num(ev.wheelspeed) end
 function obj:getEnvTemperature() return num(inputs.outside) + 273.15 end
 function obj:getEnvPressure() return 101325 end
@@ -777,8 +780,8 @@ do
     for x = 0, size do
         for y = 0, size do
             local n = benchMap.nodes[id(x, y)]
-            if x < size and (x + y) % 5 ~= 0 then n.links[id(x + 1, y)] = {drivability = 1, speedLimit = 17.3, lanes = "-+"} end
-            if y < size and (x * 2 + y) % 7 ~= 0 then n.links[id(x, y + 1)] = {drivability = x % 3 == 1 and 1 or 0.8, speedLimit = 17.3, lanes = "-+"} end
+            if x < size and (x + y) % 5 ~= 0 then n.links[id(x + 1, y)] = {drivability = 1, speedLimit = 17.3, lanes = "-+", inRadius = 3.5, outRadius = 3.5} end
+            if y < size and (x * 2 + y) % 7 ~= 0 then n.links[id(x, y + 1)] = {drivability = x % 3 == 1 and 1 or 0.8, speedLimit = 17.3, lanes = "-+", inRadius = 3.5, outRadius = 3.5} end
         end
     end
 end

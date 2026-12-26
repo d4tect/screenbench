@@ -106,7 +106,7 @@ async function serve(raw) {
   else if (typed !== undefined) body = new Blob([typed]);
   else if (/^(ui|screenbench)\//.test(path)) body = await fromBundle(path);
   if (!body) {
-    if (!missed.has(path)) { missed.add(path); addLog("warn", "missing file", path); }
+    if (!missed.has(path)) { missed.add(path); addLog("warn", "missing file", path); if (/^vehicles\/.*\.(svg|html?)$/i.test(path)) addLog("error", "bench", "that missing file is the picture for this screen, so it will look blank. Load the full mod zip instead of a cut-down copy."); }
     return null;
   }
   if (e && e.modified) vfs.used.set(path.toLowerCase(), e);
