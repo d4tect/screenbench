@@ -48,7 +48,15 @@
     text(t) {
       if (t === undefined) return this.n ? this.n.textContent : "";
       const s = String(t);
-      if (this.n && this.n.textContent !== s) this.n.textContent = s;
+      if (!this.n || this.n.textContent === s) return this;
+      let leaf = this.n;
+      if (/^(text|tspan)$/i.test(leaf.tagName)) {
+        for (let t; (t = leaf.querySelector(":scope > tspan"));) {
+          for (const c of [...leaf.childNodes]) if (c !== t) c.remove();
+          leaf = t;
+        }
+      }
+      leaf.textContent = s;
       return this;
     }
     append(x) { if (this.n && x) this.n.appendChild(x.n || x); return this; }

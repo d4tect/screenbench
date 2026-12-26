@@ -1061,6 +1061,8 @@ local function updateCar(dt)
     ev.brake, ev.brake_input, ev.brakelights = brake, brake, num01(brake > 0.05)
     ev.steering_input = num(inputs.steering)
     ev.steering = -num(inputs.steering) * 450
+    VE.input.steering, VE.input.throttle, VE.input.brake = num(inputs.steering), throttle, brake
+    VE.input.clutch, VE.input.parkingbrake = 0, num01(inputs.parkingbrake)
     ev.clutch, ev.clutch_input, ev.clutchRatio = 0, 0, 1
     ev.fuel = num(inputs.fuel)
     ev.fuelCapacity, ev.fuelVolume = 60, ev.fuel * 60

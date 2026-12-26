@@ -1,5 +1,5 @@
 import { Lua } from "./vendor/lua51.js";
-import { Vfs, zipLayers, gamePath, clean, ext, mime, parseLoose } from "./files.js";
+import { Vfs, zipLayers, gamePath, clean, ext, mime, parseLoose } from "./files.js?v=3";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -130,6 +130,7 @@ navigator.serviceWorker?.addEventListener("message", async (m) => {
   if (m.data?.type !== "vfs") return;
   const port = m.ports[0];
   if (m.data.sid !== sid) return port.postMessage({ mine: false });
+  serving++;
   try {
     const r = await serve(m.data.path);
     if (r) port.postMessage({ mine: true, body: r.buf, mime: r.type }, [r.buf]);
@@ -137,6 +138,9 @@ navigator.serviceWorker?.addEventListener("message", async (m) => {
   } catch (err) {
     addLog("error", "file", m.data.path + ": " + err.message);
     port.postMessage({ mine: true, body: null });
+  } finally {
+    serving--;
+    served = performance.now();
   }
 });
 navigator.serviceWorker?.startMessages();
@@ -292,7 +296,20 @@ function merge(a, b) {
 
 const replies = new Map();
 let replyId = 0;
+let bootTurn = 0;
+let serving = 0;
+let served = 0;
+async function settle() {
+  busy("Loading screens");
+  const from = performance.now();
+  while (performance.now() - from < 30000) {
+    await new Promise((r) => setTimeout(r, 100));
+    if ([...screens.values()].every((s) => s.ready) && serving === 0 && performance.now() - served > 700) return;
+  }
+  addLog("warn", "bench", "a screen was still loading after 30 seconds, so the car started without waiting for it");
+}
 async function boot() {
+  const turn = ++bootTurn;
   running = false;
   busy("Starting the car");
   await new Promise((r) => setTimeout(r, 30));
@@ -351,6 +368,9 @@ async function boot() {
   const modes = spec.data.driveModes;
   if (modes) fns.mode(modes.defaultMode || (modes.enabledModes || Object.keys(modes.modes || {}))[0]);
   fns.zones($("#showzones").checked);
+  ticks = 0;
+  await settle();
+  if (turn !== bootTurn) return;
   busy(null);
   running = true;
 }
@@ -361,7 +381,7 @@ function makeScreen(name, path, w, h) {
   el.className = "screen";
   el.style.width = w + "px";
   el.style.height = h + "px";
-  const s = { name, path, w, h, el, label: file.replace(/[_-]+/g, " "), frame: null, ready: false, queue: [], last: null };
+  const s = { name, path, w, h, el, label: file.replace(/[_-]+/g, " "), frame: null, ready: false, queue: [], fed: 0 };
   screens.set(name, s);
   $("#frames").append(el);
   const tab = document.createElement("button");
@@ -395,7 +415,7 @@ function show(name) {
   for (const [n, s] of screens) {
     s.el.classList.toggle("on", n === name);
     s.tab.setAttribute("aria-selected", n === name);
-    if (n === name && !s.frame) openFrame(s);
+    if (!s.frame) openFrame(s);
   }
   fit();
 }
@@ -413,7 +433,11 @@ function callScreen(name, fn, json) {
   if (!s) return;
   const live = /updateData$/.test(fn);
   if (live) {
-    if (s.ready && s.name === current) deliver(s, fn, json);
+    if (!s.ready || ticks < 3) return;
+    const now = performance.now();
+    if (s.name !== current && now - s.fed < 90) return;
+    s.fed = now;
+    deliver(s, fn, json);
     return;
   }
   s.queue = s.queue.filter(([f]) => f !== fn);
@@ -537,6 +561,7 @@ function driveStep(t) {
 }
 
 let lastTime = 0;
+let ticks = 0;
 let sent = "";
 function loop(t) {
   requestAnimationFrame(loop);
@@ -551,6 +576,7 @@ function loop(t) {
     const click = pointer.click, up = pointer.up, wheel = pointer.wheel;
     pointer.click = pointer.up = false;
     pointer.wheel = 0;
+    ticks++;
     fns.tick(dt, pointer.x, pointer.z, click, pointer.down, up, wheel);
   } catch (err) {
     running = false;
@@ -788,7 +814,7 @@ setInterval(async () => {
     } catch { }
   }
   if (again === "car") { chooseCar(); boot().catch(fail); }
-  else if (again) openFrame(screens.get(current));
+  else if (again) boot().catch(fail);
 }, 1200);
 
 const pickZip = () => $("#file-zip").click();
