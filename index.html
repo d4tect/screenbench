@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScreenBench: run BeamNG car screens in a browser</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='7' width='28' height='18' rx='4' fill='%23e8a33d'/><rect x='5' y='10' width='22' height='12' rx='2' fill='%2314181a'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>ScreenBench</h1>
+  <span id="modname"></span>
+  <label class="pick" id="cfgwrap" hidden>Config <select id="config"></select></label>
+  <span class="grow"></span>
+  <button id="btn-restart" hidden>Restart car</button>
+  <button id="btn-add">Load files</button>
+</header>
+<main>
+  <section id="stage">
+    <div id="tabs" role="tablist"></div>
+    <div id="view">
+      <div id="empty">
+        <h2>Drop a BeamNG car mod here</h2>
+        <p>A zip works, including a zip with more zips inside it. So does an unpacked mod folder.</p>
+        <div class="row">
+          <button id="pick-zip" class="main">Choose zip</button>
+          <button id="pick-dir">Choose folder</button>
+        </div>
+        <p class="quiet">Files stay on this computer. Nothing is uploaded. Only load mods you trust, because their code runs in this page.</p>
+      </div>
+      <div id="frames"></div>
+      <div id="busy" hidden><div><b id="busytext">Reading files</b><progress id="busybar" max="1" value="0"></progress></div></div>
+    </div>
+    <div id="log">
+      <div id="logbar">
+        <button data-log="problems" aria-pressed="true">Problems <i id="n-problems">0</i></button>
+        <button data-log="all" aria-pressed="false">Everything</button>
+        <button data-log="values" aria-pressed="false">Live values</button>
+        <span class="grow"></span>
+        <input id="logfilter" type="search" placeholder="Filter" aria-label="Filter the log">
+        <button id="logclear">Clear</button>
+      </div>
+      <div id="loglines" tabindex="0"></div>
+    </div>
+  </section>
+  <aside id="panel" hidden>
+    <fieldset id="pads" hidden></fieldset>
+    <fieldset>
+      <legend>Car</legend>
+      <div class="seg" id="ignition" role="group" aria-label="Ignition">
+        <button data-v="0">Off</button><button data-v="1">Accessory</button><button data-v="2">Running</button>
+      </div>
+      <div class="seg" id="gear" role="group" aria-label="Gear">
+        <button data-v="P">P</button><button data-v="R">R</button><button data-v="N">N</button><button data-v="D">D</button><button data-v="S1">S</button>
+      </div>
+      <div class="seg" id="modes" role="group" aria-label="Drive mode" hidden></div>
+      <label class="sl">Speed <output></output><input type="range" data-in="speed" min="0" max="320" step="1" value="0" data-unit="km/h"></label>
+      <label class="sl">Revs <output></output><input type="range" data-in="rpm" min="0" max="7200" step="50" value="750" data-unit="rpm"></label>
+      <label class="sl">Throttle <output></output><input type="range" data-in="throttle" min="0" max="1" step="0.01" value="0" data-unit="%"></label>
+      <label class="sl">Brake <output></output><input type="range" data-in="brake" min="0" max="1" step="0.01" value="0" data-unit="%"></label>
+      <label class="sl">Steering <output></output><input type="range" data-in="steering" min="-1" max="1" step="0.01" value="0" data-unit="±%"></label>
+      <button id="drive" aria-pressed="false">Drive itself</button>
+    </fieldset>
+    <fieldset>
+      <legend>Lights and switches</legend>
+      <div class="seg" id="lights" role="group" aria-label="Headlights">
+        <button data-v="0">Lights off</button><button data-v="1">Dipped</button><button data-v="2">Main</button>
+      </div>
+      <div class="chips" id="switches">
+        <button data-sw="left">Left</button><button data-sw="hazard">Hazards</button><button data-sw="right">Right</button><button data-sw="parkingbrake">Handbrake</button><button data-sw="checkengine">Engine light</button><button data-sw="music">Fake music</button>
+      </div>
+    </fieldset>
+    <fieldset id="carbuttons" hidden><legend>Buttons in this car</legend><div class="chips"></div></fieldset>
+    <details>
+      <summary>Levels and weather</summary>
+      <label class="sl">Fuel <output></output><input type="range" data-in="fuel" min="0" max="1" step="0.01" value="0.62" data-unit="%"></label>
+      <label class="sl">Battery <output></output><input type="range" data-in="battery" min="0" max="1" step="0.01" value="0.7" data-unit="%"></label>
+      <label class="sl">Coolant <output></output><input type="range" data-in="water" min="-20" max="140" step="1" value="88" data-unit="°C"></label>
+      <label class="sl">Oil <output></output><input type="range" data-in="oil" min="-20" max="160" step="1" value="94" data-unit="°C"></label>
+      <label class="sl">Outside <output></output><input type="range" data-in="outside" min="-25" max="45" step="0.5" value="9" data-unit="°C"></label>
+      <label class="sl">Tyres <output></output><input type="range" data-in="tyre" min="0" max="3.5" step="0.1" value="2.4" data-unit="bar"></label>
+      <label class="tick"><input type="checkbox" id="imperial"> Miles instead of km</label>
+    </details>
+    <details id="touch">
+      <summary>Touch zones</summary>
+      <p class="quiet">Some mods keep their touch areas as invisible boxes in the 3D car. If taps land in the wrong place, show the zones and line them up.</p>
+      <label class="tick"><input type="checkbox" id="showzones"> Show touch zones</label>
+      <label class="pick">Touchscreen <select id="touchscreen"></select></label>
+      <label class="sl">Left and right <output></output><input type="range" data-cal="cx" min="-0.6" max="0.6" step="0.0005"></label>
+      <label class="sl">Up and down <output></output><input type="range" data-cal="cz" min="-0.2" max="1.8" step="0.0005"></label>
+      <label class="sl">Width <output></output><input type="range" data-cal="w" min="0.05" max="1.2" step="0.0005"></label>
+      <label class="sl">Height <output></output><input type="range" data-cal="h" min="0.03" max="0.8" step="0.0005"></label>
+      <button id="calreset">Reset</button>
+    </details>
+  </aside>
+</main>
+<input type="file" id="file-zip" accept=".zip" multiple hidden>
+<input type="file" id="file-dir" webkitdirectory hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
